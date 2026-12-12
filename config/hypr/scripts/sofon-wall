@@ -27,6 +27,7 @@ case "${1:-next}" in
     next)
         n=${#walls[@]}; (( n == 0 )) && exit 1
         i=0; for k in "${!walls[@]}"; do [[ ${walls[$k]} == "$cur" ]] && i=$(( (k + 1) % n )); done
+        sofon_sound salto
         apply "${walls[$i]}"
         sofon_notify -i "${walls[$i]}" "Nuevo rumbo" "$(basename "${walls[$i]}" .png)" ;;
     set) apply "$2" ;;

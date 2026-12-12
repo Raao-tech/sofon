@@ -13,4 +13,5 @@ case "${1:-region}" in
             exit 0 ;;
 esac
 wl-copy < "$file"
+sofon_sound captura
 sofon_notify -i "$file" "Captura registrada" "Copiada al portapapeles\n${file/#$HOME/~}"

@@ -15,6 +15,7 @@ case "$1" in
         out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@)
         v=$(awk '{printf "%d", $2*100}' <<< "$out")
         grep -q MUTED <<< "$out" && title="󰖁  Silencio" || title="󰕾  Volumen $v%"
+        "$HOME/.config/hypr/scripts/sofon-sound" play tic
         notify-send -a SOFON-OSD -h string:x-canonical-private-synchronous:osd -h int:value:"$v" "$title" ;;
     bright*)
         b=$(( $(brightnessctl g) * 100 / $(brightnessctl m) ))

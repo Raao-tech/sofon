@@ -35,9 +35,10 @@ start_secs() {
         rm -f "$END" "$PID"
         refresh
         notify-send -a SOFON -u critical -i alarm "󱎫 Órbita completada" "¡Se acabó el tiempo! ($label). Toca revisar ese código y descansar."
-        command -v pw-play >/dev/null && pw-play /usr/share/sounds/freedesktop/stereo/complete.oga 2>/dev/null
+        sofon_sound foco-fin
     ) &
     echo $! > "$PID"
+    sofon_sound foco-inicio
     sofon_notify -i alarm "󱎫 Órbita de enfoque iniciada" "$label de concentración. SUPER+O para abortar · SUPER+SHIFT+O: cambiar duración."
     refresh
 }
@@ -72,7 +73,7 @@ case "${1:-go}" in
     50|25|5) echo "$1" > "$SEL"; run_preset "$1" ;;
     otro)    echo otro > "$SEL"; run_otro ;;
     start)   start_secs $(( ${2:-50} * 60 )) ;;
-    stop)    stop; sofon_notify "Órbita de enfoque abortada" ;;
+    stop)    stop; sofon_sound apagar; sofon_notify "Órbita de enfoque abortada" ;;
     go|toggle)
         if [[ -f $END ]]; then "$0" stop; else run_preset "$(sel)"; fi ;;
     cycle|cycle-back)

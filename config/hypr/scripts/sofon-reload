@@ -4,5 +4,6 @@ hyprctl reload >/dev/null
 pkill -x waybar; setsid -f waybar >/dev/null 2>&1
 makoctl reload 2>/dev/null
 errs=$(hyprctl configerrors | grep -v '^\s*$')
-if [[ -n $errs ]]; then notify-send -a SOFON -u critical "Errores en la configuración" "$errs"
-else notify-send -a SOFON "  Sistemas recargados" "Sin errores"; fi
+snd() { "$HOME/.config/hypr/scripts/sofon-sound" play "$1"; }
+if [[ -n $errs ]]; then snd error; notify-send -a SOFON -u critical "Errores en la configuración" "$errs"
+else snd salto; notify-send -a SOFON "  Sistemas recargados" "Sin errores"; fi

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Efectos de sonido de SOFON (8 bits). Son independientes del volumen y del silencio del sistema.
+#   sofon-sound toggle | on | off     · encender o apagar (SUPER+ALT+S)
+#   sofon-sound vol [0-100]           · ver o cambiar su volumen
+#   sofon-sound play <nombre>         · reproducir (no hace nada si están apagados)
+#   sofon-sound demo                  · escucharlos todos
+S="$HOME/.config/hypr"
+CONF="$HOME/.config/sofon"
+state=on; [[ -f $CONF/sound ]] && read -r state < "$CONF/sound"
+vol=35; [[ -f $CONF/sound.volume ]] && read -r vol < "$CONF/sound.volume"
+[[ $vol =~ ^[0-9]+$ ]] || vol=35
+
+emit() { pw-play --volume "$(( vol / 100 )).$(printf %02d $(( vol % 100 )))" "$S/sounds/$1.wav" >/dev/null 2>&1 </dev/null; }
+
+set_state() {
+    mkdir -p "$CONF"; echo "$1" > "$CONF/sound"
+    pkill -RTMIN+12 waybar
+    if [[ $1 == on ]]; then notify-send -a SOFON "󰎈  Efectos de sonido activados"; emit encender
+    else emit apagar; notify-send -a SOFON "󰎊  Efectos de sonido desactivados" "SUPER+ALT+S para volver a activarlos"; fi
+}
+
+case "${1:-}" in
+    play|play-wait)
+        [[ $state == on && -f $S/sounds/$2.wav ]] || exit 0
+        # Evita ráfagas: el mismo sonido no se repite antes de 90 ms
+        stamp="${XDG_RUNTIME_DIR:-/tmp}/sofon/sound.$2"; now=${EPOCHREALTIME/[.,]/}; last=0
+        [[ -f $stamp ]] && read -r last < "$stamp"
+        (( now - last < 90000 )) && exit 0
+        mkdir -p "${stamp%/*}"; echo "$now" > "$stamp"
+        if [[ $1 == play ]]; then emit "$2" & else emit "$2"; fi ;;
+    state)   [[ $state == on ]] && echo activados || echo desactivados ;;
+    on|off)  set_state "$1" ;;
+    toggle)  [[ $state == on ]] && set_state off || set_state on ;;
+    vol)
+        if [[ -z ${2:-} ]]; then echo "$vol"
+        elif [[ $2 =~ ^[0-9]{1,3}$ ]] && (( 10#$2 <= 100 )); then
+            mkdir -p "$CONF"; vol=$((10#$2)); echo "$vol" > "$CONF/sound.volume"; emit aviso
+        else echo "uso: sofon-sound vol 0-100" >&2; exit 1; fi ;;
+    demo)    for f in "$S"/sounds/*.wav; do n=$(basename "$f" .wav); echo "♪ $n"; emit "$n"; sleep .35; done ;;
+    *)       sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

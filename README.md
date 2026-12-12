@@ -108,6 +108,19 @@ También cuento con tener instalados VSCode, Firefox, Jupyter, Docker y gcc.
 - **Entornos conda:** se activan solos al entrar en las carpetas apuntadas en `~/.config/sofon/conda-map`.
 - **Google Calendar:** `~/.config/hypr/scripts/sofon-cal setup` conecta el calendario con el reloj de la barra.
 
+## Efectos de sonido
+
+Sonidos cortos de 8 bits para acompañar a la nave: al arrancar, cambiar de sector, abrir menús, recibir notificaciones, hacer capturas, usar la órbita de enfoque, bloquear o apagar.
+
+**`SUPER+ALT+S` los enciende o los apaga**, sin tocar el volumen del sistema ni la música. También con la nota musical de la barra o desde el centro de mando.
+
+```bash
+~/.config/hypr/scripts/sofon-sound vol 20   # volumen propio, de 0 a 100
+~/.config/hypr/scripts/sofon-sound demo     # escucharlos todos
+```
+
+En modo no molestar, las notificaciones normales tampoco suenan. Los sonidos los genera `sofon/tools/gensounds.py` y están en `config/hypr/sounds`.
+
 ## Fondos de pantalla
 
 `SUPER+W` pasa al siguiente. Además de los dos planetarios, *kepler* y *forja*, hay seis inspirados en la trilogía de *El problema de los tres cuerpos*, de donde viene el nombre SOFON:

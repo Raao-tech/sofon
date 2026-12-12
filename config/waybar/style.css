@@ -79,7 +79,7 @@ window#waybar.empty #window { color: alpha(@muted, 0.6); }
 
 /* Derecha: cápsulas */
 #custom-pg, #custom-docker, #cpu, #memory, #temperature, #disk,
-#custom-night, #custom-dnd, #tray, #pulseaudio, #backlight, #network, #battery, #custom-power {
+#custom-night, #custom-sound, #custom-dnd, #tray, #pulseaudio, #backlight, #network, #battery, #custom-power {
     padding: 0 9px;
     margin: 5px 0;
     border-radius: 8px;
@@ -100,7 +100,8 @@ window#waybar.empty #window { color: alpha(@muted, 0.6); }
 
 #custom-night.on { color: @star; }
 #custom-dnd.on   { color: @nova; }
-#custom-night.off, #custom-dnd.off { color: @muted; }
+#custom-sound.on { color: @plasma; }
+#custom-night.off, #custom-sound.off, #custom-dnd.off { color: @muted; }
 
 #pulseaudio { color: @nebula; }
 #pulseaudio.muted { color: @muted; }

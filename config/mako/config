@@ -18,6 +18,7 @@ layer=overlay
 default-timeout=6000
 max-visible=5
 group-by=app-name
+on-notify=exec ~/.config/hypr/scripts/sofon-sound play aviso
 format=<b>%s</b>\n%b
 
 [urgency=low]
@@ -27,9 +28,12 @@ border-color=#2a3366
 border-color=#ff5c7a
 background-color=#1a0d18ee
 default-timeout=0
+on-notify=exec ~/.config/hypr/scripts/sofon-sound play alerta
 
+# SOFON ya pone su propio sonido en cada acción
 [app-name=SOFON]
 border-color=#3ee8ff
+on-notify=none
 
 [app-name=SOFON-OSD]
 anchor=bottom-center
@@ -38,9 +42,15 @@ default-timeout=1200
 format=<b>%s</b>
 border-color=#3ee8ff
 margin=0,0,80,0
+on-notify=none
 
 [mode=dnd]
 invisible=1
+on-notify=none
 
 [mode=dnd urgency=critical]
 invisible=0
+on-notify=exec ~/.config/hypr/scripts/sofon-sound play alerta
+
+[mode=dnd urgency=critical app-name=SOFON]
+on-notify=none

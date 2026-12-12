@@ -24,6 +24,7 @@ opts=(
     "󰑴  Moodle UAM"
     "  GitHub"
     "  Telemetría del sistema (btop)"
+    "󰎈  Efectos de sonido: $("$S/sofon-sound" state)"
     "  Atajos de teclado"
     "󰸉  Cambiar fondo planetario"
     "  Recargar Hyprland y barra"
@@ -56,6 +57,7 @@ case "$choice" in
     *"Moodle UAM"*) sofon_goto 5; exec firefox --new-tab https://moodle.uam.es/login/index.php ;;
     *GitHub*) sofon_goto 5; exec firefox --new-tab https://github.com ;;
     *Telemetría*) hyprctl dispatch 'hl.dsp.workspace.toggle_special("telemetria")' ;;
+    *"Efectos de sonido"*) exec "$S/sofon-sound" toggle ;;
     *Atajos*) exec "$S/sofon-keys" ;;
     *fondo*) exec "$S/sofon-wall" next ;;
     *Recargar*) exec "$S/sofon-reload" ;;

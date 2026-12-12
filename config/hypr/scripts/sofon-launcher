@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 # Lanzador de aplicaciones (SUPER+R / SUPER+Espacio)
 pkill -x rofi && exit 0
+"$HOME/.config/hypr/scripts/sofon-sound" play menu
 exec rofi -show drun -modes "drun,run,window" -theme "$HOME/.config/rofi/sofon.rasi"

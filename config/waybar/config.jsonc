@@ -13,7 +13,7 @@
     "modules-center": ["custom/clock", "custom/stardate", "custom/focus"],
     "modules-right": [
         "custom/pg", "custom/docker", "group/telemetry",
-        "custom/night", "custom/dnd", "tray",
+        "custom/night", "custom/sound", "custom/dnd", "tray",
         "pulseaudio", "backlight", "network", "battery", "custom/power"
     ],
 
@@ -130,6 +130,13 @@
         "interval": 60,
         "signal": 9,
         "on-click": "~/.config/hypr/scripts/sofon-night"
+    },
+    "custom/sound": {
+        "exec": "~/.config/hypr/scripts/sofon-status sound",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 12,
+        "on-click": "~/.config/hypr/scripts/sofon-sound toggle"
     },
     "custom/dnd": {
         "exec": "~/.config/hypr/scripts/sofon-status dnd",

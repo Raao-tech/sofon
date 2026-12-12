@@ -5,11 +5,12 @@ pkill -x rofi && exit 0
 up=$(uptime -p | sed 's/up //')
 choice=$(printf '%s\n' "  Bloquear" "󰤄  Suspender" "󰍃  Cerrar sesión" "  Reiniciar" "  Apagar" |
     sofon_menu "⏻ Reactor" -mesg "En órbita desde hace $up")
+bye() { "$HOME/.config/hypr/scripts/sofon-sound" play-wait apagado; }
 confirm() { [[ $(printf 'Sí\nNo\n' | sofon_menu "¿$1?") == "Sí" ]]; }
 case "$choice" in
-    *Bloquear*)   hyprlock ;;
+    *Bloquear*)   sofon_sound bloqueo; hyprlock ;;
     *Suspender*)  systemctl suspend ;;
-    *"Cerrar sesión"*) confirm "Cerrar sesión" && hyprctl dispatch 'hl.dsp.exit()' ;;
-    *Reiniciar*)  confirm "Reiniciar" && systemctl reboot ;;
-    *Apagar*)     confirm "Apagar" && systemctl poweroff ;;
+    *"Cerrar sesión"*) confirm "Cerrar sesión" && bye && hyprctl dispatch 'hl.dsp.exit()' ;;
+    *Reiniciar*)  confirm "Reiniciar" && bye && systemctl reboot ;;
+    *Apagar*)     confirm "Apagar" && bye && systemctl poweroff ;;
 esac

@@ -19,6 +19,10 @@ case "$1" in
     night)
         pgrep -x hyprsunset >/dev/null && echo '{"text":"󰖔","class":"on","tooltip":"Luz nocturna activa (SUPER+ALT+N)"}' \
                                        || echo '{"text":"󰖨","class":"off","tooltip":"Luz nocturna (SUPER+ALT+N)"}' ;;
+    sound)
+        [[ $("$HOME/.config/hypr/scripts/sofon-sound" state) == activados ]] \
+            && echo '{"text":"󰎈","class":"on","tooltip":"Efectos de sonido activados (SUPER+ALT+S)"}' \
+            || echo '{"text":"󰎊","class":"off","tooltip":"Efectos de sonido desactivados (SUPER+ALT+S)"}' ;;
     dnd)
         makoctl mode 2>/dev/null | grep -qx dnd && echo '{"text":"󰂛","class":"on","tooltip":"Silencio de radio (SUPER+SHIFT+N)"}' \
                                                 || echo '{"text":"󰂚","class":"off","tooltip":"Notificaciones (SUPER+SHIFT+N)\nClic derecho: descartar todas"}' ;;

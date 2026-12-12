@@ -16,4 +16,5 @@ require("look")
 require("input")
 require("sectors")    -- workspaces temáticos + reglas de ventanas
 require("binds")
+require("sounds")     -- efectos de 8 bits
 require("autostart")
