@@ -108,6 +108,26 @@ También cuento con tener instalados VSCode, Firefox, Jupyter, Docker y gcc.
 - **Entornos conda:** se activan solos al entrar en las carpetas apuntadas en `~/.config/sofon/conda-map`.
 - **Google Calendar:** `~/.config/hypr/scripts/sofon-cal setup` conecta el calendario con el reloj de la barra.
 
+## Fondos de pantalla
+
+`SUPER+W` pasa al siguiente. Además de los dos planetarios, *kepler* y *forja*, hay seis inspirados en la trilogía de *El problema de los tres cuerpos*, de donde viene el nombre SOFON:
+
+| Fondo | Qué representa |
+|---|---|
+| tres-soles | Una era caótica en Trisolaris, con la pirámide y el péndulo |
+| sofon | Un protón desplegado y grabado con circuitos |
+| costa-roja | La antena de Costa Roja enviando su señal |
+| bosque-oscuro | El bosque oscuro, con una luz que delata a alguien |
+| gota | La gota atravesando la flota terrestre |
+| bidimensional | El sistema solar aplastado en dos dimensiones |
+
+Están generados por código. Para otra versión o resolución:
+
+```bash
+cd ~/Projects/sofon/config/hypr
+python3 sofon/tools/gentrisolaris.py sofon wallpapers/sofon.png 2560 1600 7   # escena, salida, ancho, alto, semilla
+```
+
 ## Cómo está organizado
 
 ```

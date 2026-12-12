@@ -38,3 +38,4 @@ fzf
 # Generador de fondos (sofon-wall new)
 python3-numpy
 python3-pillow
+python3-scipy
