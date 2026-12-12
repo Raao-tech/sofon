@@ -103,6 +103,7 @@ También cuento con tener instalados VSCode, Firefox, Jupyter, Docker y gcc.
 - **Modo ahorro:** `SUPER+ALT+B` quita animaciones y efectos para gastar menos batería.
 - **Compilar C rápido:** `run archivo.c` compila con avisos y ejecuta.
 - **Abrir VSCode:** `c` abre la carpeta actual y salta a FORJA.
+- **Logo adaptable:** el saludo de la terminal cambia según el tamaño de la ventana: logo junto a los datos, logo encima, solo logo o nada. Se redibuja al redimensionar hasta que ejecuto el primer comando.
 - **Prompt:** si aparece un número entre corchetes, como `[2]`, es el código de error del último comando.
 - **Entornos conda:** se activan solos al entrar en las carpetas apuntadas en `~/.config/sofon/conda-map`.
 - **Google Calendar:** `~/.config/hypr/scripts/sofon-cal setup` conecta el calendario con el reloj de la barra.

@@ -70,7 +70,26 @@ __sofon_autoenv() {
     done < "$map"
 }
 
-# Saludo de la nave en terminales nuevas (no en la consola flotante)
+# Saludo de la nave en terminales nuevas (no en la consola flotante).
+# Se adapta al tamaño: logo al lado de los datos → logo encima → solo logo → nada.
+__sofon_saludo() {
+    local w=${COLUMNS:-80} h=${LINES:-24}
+    if   (( w >= 92 && h >= 18 )); then fastfetch 2>/dev/null
+    elif (( w >= 68 && h >= 23 )); then fastfetch --logo-position top --logo-padding-right 0 2>/dev/null
+    elif (( w >= 24 && h >= 8  )); then fastfetch --logo-padding-right 0 -s break 2>/dev/null
+    fi
+}
+# Al redimensionar se redibuja, pero solo si aún no se ha ejecutado nada (para no borrar tu trabajo)
+__sofon_redibuja() {
+    (( __SOFON_LIMPIA )) || return
+    printf '\e[H\e[2J\e[3J'
+    __sofon_saludo
+    printf '%s' "${PS1@P}" | tr -d '\001\002'
+}
 if [[ -z $SOFON_QUIET && $(command -v fastfetch) && $TERM == xterm-kitty && $SHLVL -le 2 ]]; then
-    fastfetch 2>/dev/null
+    [[ -t 1 ]] && read -r LINES COLUMNS < <(stty size 2>/dev/null </dev/tty)
+    __SOFON_LIMPIA=1
+    PS0='${__SOFON_LIMPIA:$((__SOFON_LIMPIA=0)):0}'"$PS0"   # el primer comando desactiva el redibujado
+    trap __sofon_redibuja WINCH
+    __sofon_saludo
 fi
