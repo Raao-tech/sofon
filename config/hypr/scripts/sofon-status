@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Módulos personalizados de waybar (salida JSON)
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+case "$1" in
+    stardate)
+        printf '{"text":"SD %s","tooltip":"Fecha estelar %s\\n%s"}\n' "$(sofon_stardate)" "$(sofon_stardate)" "$(date '+%A %d de %B de %Y')" ;;
+    pg)
+        if systemctl is-active -q postgresql 2>/dev/null || pg_isready -q -h "${PGHOST:-localhost}" 2>/dev/null; then
+            printf '{"text":"","class":"on","tooltip":"PostgreSQL en línea (%s)\\nClic: consola · Clic derecho: centro de mando"}\n' "${PGHOST:-localhost}"
+        else
+            printf '{"text":"","class":"off","tooltip":"PostgreSQL fuera de línea\\nClic: consola · Clic derecho: centro de mando"}\n'
+        fi ;;
+    docker)
+        if n=$(timeout 2 docker ps -q 2>/dev/null | wc -l) && timeout 2 docker info >/dev/null 2>&1; then
+            printf '{"text":" %s","class":"on","tooltip":"Astillero: %s contenedores en marcha"}\n' "$n" "$n"
+        else
+            printf '{"text":"","class":"off","tooltip":"Docker detenido"}\n'
+        fi ;;
+    night)
+        pgrep -x hyprsunset >/dev/null && echo '{"text":"󰖔","class":"on","tooltip":"Luz nocturna activa (SUPER+ALT+N)"}' \
+                                       || echo '{"text":"󰖨","class":"off","tooltip":"Luz nocturna (SUPER+ALT+N)"}' ;;
+    dnd)
+        makoctl mode 2>/dev/null | grep -qx dnd && echo '{"text":"󰂛","class":"on","tooltip":"Silencio de radio (SUPER+SHIFT+N)"}' \
+                                                || echo '{"text":"󰂚","class":"off","tooltip":"Notificaciones (SUPER+SHIFT+N)\nClic derecho: descartar todas"}' ;;
+esac

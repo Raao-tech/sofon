@@ -1,0 +1,407 @@
+#!/usr/bin/python3 -I
+"""SOFON · reloj + calendario de la barra, con los eventos de Google Calendar.
+
+Sustituye al módulo "clock" de waybar (su tooltip de calendario se quedaba a veces
+vacío: la "bolita azul"). Aquí el tooltip se genera una vez y solo cambia cuando
+cambia de verdad su contenido, así GTK nunca lo re-dimensiona mientras se ve.
+
+  sofon-cal bar          JSON para waybar (lee la caché; sincroniza en segundo plano)
+  sofon-cal sync         descarga ya los calendarios
+  sofon-cal day [+N]     notificación con la agenda de hoy (o de hoy+N días)
+  sofon-cal next|prev|now  mover el mes que se ve en el tooltip
+  sofon-cal alt          alterna formato corto/largo del reloj
+  sofon-cal setup        pide la URL secreta iCal y la guarda
+
+Calendarios: ~/.config/sofon/gcal.urls (una URL iCal secreta por línea, permisos 600).
+"""
+import calendar, datetime as dt, html, json, os, re, subprocess, sys, time
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HOME = Path.home()
+CONF = HOME / ".config/sofon"
+CACHE = HOME / ".cache/sofon/gcal"
+STATE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "sofon"
+URLS = CONF / "gcal.urls"
+SYNC_EVERY = 10 * 60          # segundos entre descargas
+SIGNAL = 11                   # pkill -RTMIN+11 waybar
+LOCAL = dt.datetime.now().astimezone().tzinfo
+
+C = dict(month="#3ee8ff", wday="#7c5cff", day="#d8dcff", week="#7a80a8",
+         today="#ffc857", ev="#ff9e57", muted="#7a80a8", head="#3ee8ff")
+MESES = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+         "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+for d in (CACHE, STATE):
+    d.mkdir(parents=True, exist_ok=True)
+
+
+def span(color, text, bold=False):
+    t = f"<b>{text}</b>" if bold else text
+    return f"<span color='{color}'>{t}</span>"
+
+
+# ───────────────────────── descarga ─────────────────────────
+def urls():
+    try:
+        return [l.strip() for l in URLS.read_text().splitlines()
+                if l.strip() and not l.lstrip().startswith("#")]
+    except FileNotFoundError:
+        return []
+
+
+def sync():
+    ok = 0
+    for i, u in enumerate(urls()):
+        dst = CACHE / f"cal{i}.ics"
+        tmp = dst.with_suffix(".tmp")
+        r = subprocess.run(["curl", "-fsSL", "--max-time", "20", "-o", str(tmp), u],
+                           capture_output=True)
+        if r.returncode == 0 and tmp.read_bytes()[:15].startswith(b"BEGIN:VCALENDAR"):
+            tmp.replace(dst); ok += 1
+        else:
+            tmp.unlink(missing_ok=True)
+            (CACHE / "error").write_text(f"cal{i}: {r.stderr.decode(errors='replace')[:200]}")
+    if ok:
+        (CACHE / "error").unlink(missing_ok=True)
+    (CACHE / "stamp").write_text(str(int(time.time())))
+    subprocess.run(["pkill", f"-RTMIN+{SIGNAL}", "waybar"])
+    return ok
+
+
+def maybe_sync_bg():
+    stamp = CACHE / "stamp"
+    age = time.time() - (stamp.stat().st_mtime if stamp.exists() else 0)
+    if urls() and age > SYNC_EVERY:
+        stamp.touch()     # evita lanzar varias descargas a la vez
+        subprocess.Popen([sys.argv[0], "sync"], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# ───────────────────────── parser iCal mínimo ─────────────────────────
+def unfold(text):
+    return re.sub(r"\r?\n[ \t]", "", text).splitlines()
+
+
+def parse_prop(line):
+    name_params, _, value = line.partition(":")
+    parts = name_params.split(";")
+    params = {}
+    for p in parts[1:]:
+        k, _, v = p.partition("=")
+        params[k.upper()] = v.strip('"')
+    return parts[0].upper(), params, value
+
+
+def parse_dt(value, params):
+    """Devuelve (datetime consciente de zona, es_dia_completo)."""
+    value = value.strip()
+    if params.get("VALUE") == "DATE" or re.fullmatch(r"\d{8}", value):
+        d = dt.datetime.strptime(value[:8], "%Y%m%d")
+        return d.replace(tzinfo=LOCAL), True
+    if value.endswith("Z"):
+        return dt.datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc), False
+    d = dt.datetime.strptime(value[:15], "%Y%m%dT%H%M%S")
+    try:
+        tz = ZoneInfo(params["TZID"]) if "TZID" in params else LOCAL
+    except Exception:
+        tz = LOCAL
+    return d.replace(tzinfo=tz), False
+
+
+DUR = re.compile(r"([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?")
+
+
+def parse_dur(v):
+    m = DUR.fullmatch(v.strip())
+    if not m:
+        return dt.timedelta(0)
+    sign = -1 if m.group(1) == "-" else 1
+    w, d, h, mi, s = (int(x or 0) for x in m.groups()[1:])
+    return sign * dt.timedelta(weeks=w, days=d, hours=h, minutes=mi, seconds=s)
+
+
+def read_events():
+    events = []
+    for f in sorted(CACHE.glob("cal*.ics")):
+        cur = None
+        for line in unfold(f.read_text(errors="replace")):
+            if line == "BEGIN:VEVENT":
+                cur = {"exdate": [], "rrule": None}
+            elif line == "END:VEVENT" and cur is not None:
+                if "start" in cur:
+                    events.append(cur)
+                cur = None
+            elif cur is not None and ":" in line:
+                name, params, value = parse_prop(line)
+                if name == "DTSTART":
+                    cur["start"], cur["allday"] = parse_dt(value, params)
+                elif name == "DTEND":
+                    cur["end"], _ = parse_dt(value, params)
+                elif name == "DURATION":
+                    cur["dur"] = parse_dur(value)
+                elif name == "SUMMARY":
+                    cur["summary"] = value.replace("\\,", ",").replace("\\;", ";").replace("\\n", " ").replace("\\\\", "\\")
+                elif name == "LOCATION":
+                    cur["location"] = value.replace("\\,", ",").replace("\\;", ";").replace("\\n", " ")
+                elif name == "UID":
+                    cur["uid"] = value
+                elif name == "RRULE":
+                    cur["rrule"] = value
+                elif name == "EXDATE":
+                    for v in value.split(","):
+                        cur["exdate"].append(parse_dt(v, params)[0])
+                elif name == "RECURRENCE-ID":
+                    cur["recid"], _ = parse_dt(value, params)
+                elif name == "STATUS":
+                    cur["status"] = value.upper()
+    return events
+
+
+def expand(events, a, b):
+    """Ocurrencias que se solapan con [a, b). Devuelve lista de dicts."""
+    from dateutil.rrule import rrulestr
+    overrides = {}
+    for e in events:
+        if "recid" in e:
+            overrides.setdefault(e.get("uid"), set()).add(e["recid"].astimezone(dt.timezone.utc))
+    out = []
+    for e in events:
+        if e.get("status") == "CANCELLED" and "recid" not in e:
+            continue
+        s = e["start"]
+        if "end" in e:
+            length = e["end"] - s
+        elif "dur" in e:
+            length = e["dur"]
+        else:
+            length = dt.timedelta(days=1) if e["allday"] else dt.timedelta(0)
+        if e["rrule"] and "recid" not in e:
+            try:
+                rule = rrulestr(e["rrule"], dtstart=s, ignoretz=False)
+                ex = {x.astimezone(dt.timezone.utc) for x in e["exdate"]}
+                ex |= overrides.get(e.get("uid"), set())
+                starts = [x for x in rule.between(a - length - dt.timedelta(days=1), b, inc=True)
+                          if x.astimezone(dt.timezone.utc) not in ex]
+            except Exception:
+                starts = [s]
+        else:
+            if e.get("status") == "CANCELLED":
+                continue
+            starts = [s]
+        for st in starts:
+            en = st + length
+            if st < b and (en > a or (length == dt.timedelta(0) and st >= a)):
+                out.append({"start": st, "end": en, "allday": e["allday"],
+                            "summary": e.get("summary", "(sin título)"),
+                            "location": e.get("location", "")})
+    out.sort(key=lambda x: (not x["allday"], x["start"]))
+    return out
+
+
+def day_bounds(day):
+    a = dt.datetime.combine(day, dt.time(), LOCAL)
+    return a, a + dt.timedelta(days=1)
+
+
+def agenda(evs, day):
+    a, b = day_bounds(day)
+    res = []
+    for e in evs:
+        if e["allday"]:
+            # fechas "flotantes": comparar por fecha
+            if e["start"].date() <= day < e["end"].date() or e["start"].date() == day:
+                res.append(e)
+        elif e["start"] < b and (e["end"] > a or e["start"] >= a):
+            res.append(e)
+    return res
+
+
+def fmt_event(e, day, now, markup=True):
+    if e["allday"]:
+        when = "todo el día"
+    else:
+        s, en = e["start"].astimezone(LOCAL), e["end"].astimezone(LOCAL)
+        when = s.strftime("%H:%M") if s.date() == day else "··:··"
+        if en > s:
+            when += "–" + (en.strftime("%H:%M") if en.date() == day else "··:··")
+    title = e["summary"] + (f"  ({e['location']})" if e["location"] else "")
+    if not markup:
+        return f"{when}  {title}"
+    past = not e["allday"] and e["end"].astimezone(LOCAL) <= now
+    col = C["muted"] if past else C["day"]
+    return f"{span(C['ev'] if not past else C['muted'], f'{when:>11}')}  {span(col, html.escape(title))}"
+
+
+# ───────────────────────── tooltip ─────────────────────────
+def month_grid(year, month, today, busy):
+    cal = calendar.Calendar(firstweekday=0)
+    lines = [span(C["month"], f"{MESES[month].capitalize()} {year}".center(23), True),
+             "    " + " ".join(span(C["wday"], d, True) for d in ["lu", "ma", "mi", "ju", "vi", "sá", "do"])]
+    for week in cal.monthdatescalendar(year, month):
+        cells = []
+        for d in week:
+            if d.month != month:
+                cells.append("  ")
+                continue
+            txt = f"{d.day:2d}"
+            if d == today:
+                cells.append(span(C["today"], f"<u>{txt}</u>", True))
+            elif d in busy:
+                cells.append(span(C["ev"], txt, True))
+            else:
+                cells.append(span(C["day"], txt))
+        wk = week[0].isocalendar()[1]
+        lines.append(span(C["week"], f"S{wk:02d}") + "  " + " ".join(cells))
+    return lines
+
+
+def offset_file():
+    return STATE / "cal.offset"
+
+
+def get_offset():
+    try:
+        return int(offset_file().read_text())
+    except Exception:
+        return 0
+
+
+def tooltip(now):
+    today = now.date()
+    off = get_offset()
+    y, m = today.year, today.month + off
+    y += (m - 1) // 12
+    m = (m - 1) % 12 + 1
+    first = dt.date(y, m, 1)
+    last = dt.date(y + (m == 12), m % 12 + 1, 1)
+
+    have_urls = bool(urls())
+    evs = []
+    if have_urls:
+        a = dt.datetime.combine(min(first, today), dt.time(), LOCAL)
+        b = dt.datetime.combine(max(last, today + dt.timedelta(days=2)), dt.time(), LOCAL)
+        try:
+            evs = expand(read_events(), a, b)
+        except Exception as ex:
+            evs = []
+            (CACHE / "error").write_text(f"parse: {ex}")
+
+    busy = set()
+    for e in evs:
+        d0 = e["start"].astimezone(LOCAL).date() if not e["allday"] else e["start"].date()
+        d1 = e["end"].astimezone(LOCAL).date() if not e["allday"] else e["end"].date() - dt.timedelta(days=1)
+        d = d0
+        while d <= max(d0, d1):
+            busy.add(d); d += dt.timedelta(days=1)
+
+    lines = month_grid(y, m, today, busy)
+    if not have_urls:
+        pass
+    else:
+        for label, day in (("Hoy", today), ("Mañana", today + dt.timedelta(days=1))):
+            items = agenda(evs, day)
+            lines += ["", span(C["head"], f"{label} · {DIAS[day.weekday()]} {day.day}", True)]
+            lines += [fmt_event(e, day, now) for e in items[:8]] or [span(C["muted"], "    sin eventos")]
+            if len(items) > 8:
+                lines.append(span(C["muted"], f"    … y {len(items) - 8} más"))
+        if (CACHE / "error").exists():
+            lines += ["", span("#ff5c8a", "⚠ última sincronización falló")]
+    lines += ["", span(C["muted"], "clic: abrir Google Calendar"),
+              span(C["muted"], "dcho: formato · rueda: meses")]
+    return "<tt><small>" + "\n".join(lines) + "</small></tt>"
+
+
+# ───────────────────────── comandos ─────────────────────────
+def cmd_bar():
+    maybe_sync_bg()
+    now = dt.datetime.now(LOCAL)
+    alt = (STATE / "cal.alt").exists()
+    if alt:
+        text = f"  {DIAS[now.weekday()]} {now.day} {MESES[now.month][:3]} · {now:%H:%M}"
+    else:
+        text = f"  {now:%H:%M}"
+    print(json.dumps({"text": text, "tooltip": tooltip(now), "class": "alt" if alt else "short"},
+                     ensure_ascii=False), flush=True)
+
+
+def cmd_day(arg):
+    n = int(arg) if arg else 0
+    now = dt.datetime.now(LOCAL)
+    day = now.date() + dt.timedelta(days=n)
+    if not urls():
+        body = "Sin calendario conectado. Ejecuta: sofon-cal setup"
+    else:
+        a, b = day_bounds(day)
+        items = agenda(expand(read_events(), a - dt.timedelta(days=1), b + dt.timedelta(days=1)), day)
+        body = "\n".join(fmt_event(e, day, now, markup=False) for e in items) or "Sin eventos 🚀"
+    subprocess.run(["notify-send", "-a", "SOFON", "-i", "x-office-calendar",
+                    f"󰃭 Agenda · {DIAS[day.weekday()]} {day.day} de {MESES[day.month]}", body])
+
+
+def say(title, body):
+    print(f"{title}: {body}")
+    subprocess.run(["notify-send", "-a", "SOFON", title, body])
+
+
+def cmd_setup(arg=None):
+    u = (arg or "").strip()
+    if not u:
+        msg = ("Google Calendar → ⚙ Configuración → (tu calendario) → Integrar el calendario → "
+               "copia «Dirección secreta en formato iCal» y pégala aquí")
+        r = subprocess.run(["rofi", "-dmenu", "-p", "󰃭 URL iCal", "-mesg", msg,
+                            "-theme", str(HOME / ".config/rofi/sofon.rasi")],
+                           input="", capture_output=True, text=True)
+        u = r.stdout.strip()
+        if not u:
+            say("󰃭 Google Calendar", "Cancelado: no se pegó ninguna URL. "
+                f"También puedes usar: sofon-cal setup 'URL'  {r.stderr.strip()[:120]}")
+            return
+    u = u.strip("'\" ")
+    if u.startswith("webcal://"):
+        u = "https://" + u[len("webcal://"):]
+    if not re.match(r"https://\S+$", u):
+        say("󰃭 Google Calendar", "Eso no parece una URL iCal (debe empezar por https:// y acabar en .ics)")
+        return
+    if "/public/" in u:
+        say("󰃭 Google Calendar", "Aviso: es la dirección PÚBLICA; solo funcionará si el calendario es público. "
+            "Usa mejor la «secreta» (contiene /private-…/)")
+    CONF.mkdir(parents=True, exist_ok=True)
+    existing = urls()
+    if u not in existing:
+        with open(URLS, "a") as f:
+            f.write(u + "\n")
+    os.chmod(URLS, 0o600)
+    n = sync()
+    if n:
+        say("󰃭 Google Calendar", "Conectado ✔")
+    else:
+        err = (CACHE / "error").read_text() if (CACHE / "error").exists() else ""
+        say("󰃭 Google Calendar", f"No se pudo descargar: revisa la URL. {err}")
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "bar"
+    if cmd == "bar":
+        cmd_bar()
+    elif cmd == "sync":
+        sync()
+    elif cmd == "day":
+        cmd_day(sys.argv[2] if len(sys.argv) > 2 else None)
+    elif cmd in ("next", "prev", "now"):
+        o = 0 if cmd == "now" else get_offset() + (1 if cmd == "next" else -1)
+        offset_file().write_text(str(o))
+        subprocess.run(["pkill", f"-RTMIN+{SIGNAL}", "waybar"])
+    elif cmd == "alt":
+        p = STATE / "cal.alt"
+        p.unlink() if p.exists() else p.touch()
+        subprocess.run(["pkill", f"-RTMIN+{SIGNAL}", "waybar"])
+    elif cmd == "setup":
+        cmd_setup(sys.argv[2] if len(sys.argv) > 2 else None)
+    else:
+        print(__doc__); sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

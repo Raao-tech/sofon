@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Consola PostgreSQL en el sector 4 (ARCHIVO). pgcli si está instalado (autocompletado), si no psql.
+# Usa PGHOST/PGUSER de tu ~/.bashrc (localhost / alumnodb) y ~/.pgpass.
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+db="${1:-}"
+cli=psql; command -v pgcli >/dev/null && cli=pgcli
+sofon_goto 4
+exec kitty --class sofon-db --title "ARCHIVO · $cli" bash -ic "$cli $db; echo; read -rp 'Sesión cerrada. Enter para salir…'"

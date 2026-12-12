@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Historial del portapapeles (SUPER+SHIFT+V). Shift+Supr en rofi: borrar todo el historial.
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+pkill -x rofi && exit 0
+sel=$(cliphist list | sofon_menu "󰅌 Memoria" -display-columns 2 -kb-custom-1 "shift+Delete" -mesg "Shift+Supr: vaciar historial")
+rc=$?
+if (( rc == 10 )); then cliphist wipe; sofon_notify "Portapapeles vaciado"; exit 0; fi
+[[ -n $sel ]] && cliphist decode <<< "$sel" | wl-copy

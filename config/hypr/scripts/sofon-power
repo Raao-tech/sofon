@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Menú de energía (SUPER+M / SUPER+SHIFT+Escape)
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+pkill -x rofi && exit 0
+up=$(uptime -p | sed 's/up //')
+choice=$(printf '%s\n' "  Bloquear" "󰤄  Suspender" "󰍃  Cerrar sesión" "  Reiniciar" "  Apagar" |
+    sofon_menu "⏻ Reactor" -mesg "En órbita desde hace $up")
+confirm() { [[ $(printf 'Sí\nNo\n' | sofon_menu "¿$1?") == "Sí" ]]; }
+case "$choice" in
+    *Bloquear*)   hyprlock ;;
+    *Suspender*)  systemctl suspend ;;
+    *"Cerrar sesión"*) confirm "Cerrar sesión" && hyprctl dispatch 'hl.dsp.exit()' ;;
+    *Reiniciar*)  confirm "Reiniciar" && systemctl reboot ;;
+    *Apagar*)     confirm "Apagar" && systemctl poweroff ;;
+esac

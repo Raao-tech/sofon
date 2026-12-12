@@ -1,0 +1,40 @@
+# Escritorio
+hyprland
+waybar
+rofi
+mako
+hyprpaper
+hyprlock
+hypridle
+hyprsunset
+hyprpolkitagent
+xdg-desktop-portal-hyprland
+hyprland-guiutils
+hyprland-qt-support
+qt6ct
+# Utilidades
+grim
+slurp
+satty
+cliphist
+wl-clipboard
+hyprpicker
+brightnessctl
+wireplumber
+/usr/bin/playerctl
+pavucontrol
+network-manager-applet
+libnotify
+# Terminal y desarrollo
+kitty
+fastfetch
+btop
+pgcli
+lazygit
+eza
+bat
+zoxide
+fzf
+# Generador de fondos (sofon-wall new)
+python3-numpy
+python3-pillow

@@ -1,0 +1,116 @@
+/* SOFON · barra de puente de mando */
+@define-color void   #0b0e1a;
+@define-color deep   #121833;
+@define-color hull   #1a2142;
+@define-color orbit  #2a3366;
+@define-color text   #d8dcff;
+@define-color muted  #7a80a8;
+@define-color plasma #3ee8ff;
+@define-color nebula #7c5cff;
+@define-color star   #ffc857;
+@define-color aurora #5effa8;
+@define-color nova   #ff5c7a;
+
+* {
+    font-family: "JetBrainsMono Nerd Font", "Symbols Nerd Font", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+}
+
+window#waybar {
+    background: alpha(@void, 0.72);
+    border: 1px solid alpha(@plasma, 0.25);
+    border-radius: 12px;
+    color: @text;
+}
+
+tooltip {
+    background: alpha(@deep, 0.96);
+    border: 1px solid @nebula;
+    border-radius: 10px;
+}
+tooltip label { color: @text; }
+
+.modules-left, .modules-center, .modules-right { padding: 0 6px; }
+
+#custom-logo {
+    color: @plasma;
+    font-size: 18px;
+    padding: 0 12px 0 10px;
+    text-shadow: 0 0 6px @plasma;
+}
+
+/* Sectores */
+#workspaces { margin: 4px 0; }
+#workspaces button {
+    color: @muted;
+    padding: 0 9px;
+    margin: 0 1px;
+    border-radius: 8px;
+    background: transparent;
+    transition: all 0.25s ease;
+}
+#workspaces button:hover { background: alpha(@nebula, 0.25); color: @text; box-shadow: none; }
+#workspaces button.empty { color: alpha(@muted, 0.75); }
+#workspaces button.active {
+    color: @void;
+    background: linear-gradient(90deg, @plasma, @nebula);
+    min-width: 34px;
+}
+#workspaces button.urgent { background: @nova; color: @void; }
+#workspaces button.special { color: @star; }
+
+#window { color: @muted; padding-left: 10px; font-weight: 500; }
+window#waybar.empty #window { color: alpha(@muted, 0.6); }
+
+/* Centro */
+#custom-clock { color: @plasma; padding: 0 8px; }
+#custom-stardate { color: @nebula; padding: 0 6px; font-size: 12px; }
+#custom-focus { padding: 0 10px; color: @muted; border-radius: 8px; margin: 4px 0; }
+#custom-focus.active {
+    color: @void;
+    background: linear-gradient(90deg, @star, #ff9e57);
+    animation: pulse 2s ease-in-out infinite alternate;
+}
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.75; } }
+
+/* Derecha: cápsulas */
+#custom-pg, #custom-docker, #cpu, #memory, #temperature, #disk,
+#custom-night, #custom-dnd, #tray, #pulseaudio, #backlight, #network, #battery, #custom-power {
+    padding: 0 9px;
+    margin: 5px 0;
+    border-radius: 8px;
+    background: alpha(@hull, 0.6);
+}
+
+#custom-pg.on     { color: #6fa8ff; }
+#custom-pg.off    { color: alpha(@muted, 0.5); }
+#custom-docker.on { color: #4cc2ff; }
+#custom-docker.off{ color: alpha(@muted, 0.5); }
+
+#cpu { color: @aurora; }
+#memory { color: @plasma; }
+#temperature { color: @star; }
+#disk { color: @muted; }
+#cpu.warning, #memory.warning { color: @star; }
+#cpu.critical, #memory.critical, #temperature.critical { color: @nova; }
+
+#custom-night.on { color: @star; }
+#custom-dnd.on   { color: @nova; }
+#custom-night.off, #custom-dnd.off { color: @muted; }
+
+#pulseaudio { color: @nebula; }
+#pulseaudio.muted { color: @muted; }
+#backlight { color: @star; }
+#network { color: @plasma; }
+#network.disconnected { color: @nova; }
+#battery { color: @aurora; }
+#battery.charging, #battery.plugged { color: @plasma; }
+#battery.warning:not(.charging) { color: @star; }
+#battery.critical:not(.charging) { color: @nova; animation: pulse 0.8s infinite alternate; }
+
+#custom-power { color: @nova; margin-right: 4px; }
+#custom-power:hover { background: @nova; color: @void; }

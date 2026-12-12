@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Centro de mando de desarrollo (SUPER+D)
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+S="$HOME/.config/hypr/scripts"
+pkill -x rofi && exit 0
+
+pg_state=$(systemctl is-active postgresql 2>/dev/null)
+focus_state=$([[ -f $SOFON_STATE/focus.end ]] && echo "en curso" || echo "inactiva")
+
+opts=(
+    "󰉋  Abrir proyecto en VSCode"
+    "  Terminal en un proyecto"
+    "󰠮  Jupyter Lab (Observatorio)"
+    "  Consola PostgreSQL (Archivo)"
+    "󰆼  PostgreSQL local: $pg_state → $([[ $pg_state == active ]] && echo detener || echo arrancar)"
+    "  Contenedores Docker"
+    "󱎫  Órbita de enfoque 50 min ($focus_state)"
+    "󱎫  Órbita de enfoque 25 min"
+    "󱎫  Órbita de enfoque 5 min"
+    "󱎫  Órbita de enfoque: otro tiempo (HH:MM)"
+    "󰃭  Abrir Google Calendar"
+    "󰜺  Abortar órbita de enfoque"
+    "󰑴  Inicio de jornada UAM (Moodle + calendario + música)"
+    "󰑴  Moodle UAM"
+    "  GitHub"
+    "  Telemetría del sistema (btop)"
+    "  Atajos de teclado"
+    "󰸉  Cambiar fondo planetario"
+    "  Recargar Hyprland y barra"
+)
+choice=$(printf '%s\n' "${opts[@]}" | sofon_menu "󰚩 Mando" -mesg "Fecha estelar $(sofon_stardate)")
+
+case "$choice" in
+    *"proyecto en VSCode"*) exec "$S/sofon-projects" ;;
+    *"Terminal en un proyecto"*) exec "$S/sofon-projects" term ;;
+    *Jupyter*) exec "$S/sofon-jupyter" ;;
+    *"Consola PostgreSQL"*) exec "$S/sofon-pg" ;;
+    *"PostgreSQL local"*)
+        if [[ $pg_state == active ]]; then systemctl stop postgresql; else systemctl start postgresql; fi
+        sofon_notify "PostgreSQL" "Estado: $(systemctl is-active postgresql)" ;;
+    *Docker*)
+        sofon_goto 7
+        exec kitty --class sofon-float --title "ASTILLERO · docker" bash -c \
+            'while :; do clear; echo -e "\e[38;2;62;232;255m  ASTILLERO · contenedores\e[0m  (Ctrl+C para salir)\n"; docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}\t{{.Ports}}" 2>&1; sleep 3; done' ;;
+    *"50 min"*) exec "$S/sofon-focus" 50 ;;
+    *"25 min"*) exec "$S/sofon-focus" 25 ;;
+    *" 5 min"*) exec "$S/sofon-focus" 5 ;;
+    *"otro tiempo"*) exec "$S/sofon-focus" otro ;;
+    *"Abrir Google Calendar"*) sofon_goto 5; exec firefox --new-tab https://calendar.google.com/calendar/u/0/r ;;
+    *Abortar*) exec "$S/sofon-focus" stop ;;
+    *"Inicio de jornada"*)
+        sofon_goto 5
+        firefox --new-window https://moodle.uam.es/login/index.php &
+        sleep 1; firefox --new-tab https://calendar.google.com/calendar/u/0/r &
+        firefox --new-tab https://open.spotify.com/ & ;;
+    *"Moodle UAM"*) sofon_goto 5; exec firefox --new-tab https://moodle.uam.es/login/index.php ;;
+    *GitHub*) sofon_goto 5; exec firefox --new-tab https://github.com ;;
+    *Telemetría*) hyprctl dispatch 'hl.dsp.workspace.toggle_special("telemetria")' ;;
+    *Atajos*) exec "$S/sofon-keys" ;;
+    *fondo*) exec "$S/sofon-wall" next ;;
+    *Recargar*) exec "$S/sofon-reload" ;;
+esac

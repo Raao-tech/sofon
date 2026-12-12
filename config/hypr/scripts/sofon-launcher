@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Lanzador de aplicaciones (SUPER+R / SUPER+Espacio)
+pkill -x rofi && exit 0
+exec rofi -show drun -modes "drun,run,window" -theme "$HOME/.config/rofi/sofon.rasi"

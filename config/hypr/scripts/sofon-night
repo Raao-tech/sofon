@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Luz nocturna (SUPER+ALT+N) con hyprsunset: protege la vista en sesiones largas de noche
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+if pgrep -x hyprsunset >/dev/null; then
+    pkill -x hyprsunset; sofon_notify "󰖨  Luz nocturna desactivada"
+else
+    setsid -f hyprsunset -t 4200 >/dev/null 2>&1; sofon_notify "󰖔  Luz nocturna activada" "Temperatura 4200 K"
+fi
+pkill -RTMIN+9 waybar

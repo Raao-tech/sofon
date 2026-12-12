@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Capturas: region | screen | edit   → ~/Imágenes/Capturas de pantalla + portapapeles
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Imágenes")/Capturas de pantalla"
+mkdir -p "$dir"
+file="$dir/sofon-$(date +%Y%m%d-%H%M%S).png"
+
+case "${1:-region}" in
+    region) geom=$(slurp -b 0b0e1a88 -c 3ee8ffff -w 2) || exit 0; grim -g "$geom" "$file" ;;
+    screen) grim "$file" ;;
+    edit)   geom=$(slurp -b 0b0e1a88 -c 3ee8ffff -w 2) || exit 0
+            grim -g "$geom" - | satty --filename - --output-filename "$file" --copy-command wl-copy --early-exit
+            exit 0 ;;
+esac
+wl-copy < "$file"
+sofon_notify -i "$file" "Captura registrada" "Copiada al portapapeles\n${file/#$HOME/~}"

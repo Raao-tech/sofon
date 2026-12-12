@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Selector de proyectos (SUPER+P → VSCode · SUPER+SHIFT+P → terminal)
+# Busca repos git y carpetas con Makefile/CMake/pyproject/notebooks en tus raíces de trabajo.
+# Raíces configurables en ~/.config/sofon/project-roots (una ruta por línea).
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+pkill -x rofi && exit 0
+mode="${1:-code}"
+
+roots_file="$SOFON_CONF/project-roots"
+if [[ ! -f $roots_file ]]; then
+    printf '%s\n' "$HOME/Projects" "$HOME/Documentos/UAM" > "$roots_file"
+fi
+
+list_projects() {
+    while read -r root; do
+        root="${root/#\~/$HOME}"
+        [[ -d $root ]] || continue
+        # Carpetas de primer nivel de ~/Projects siempre; además cualquier repo/proyecto hasta 4 niveles
+        find "$root" -maxdepth 5 \( -name node_modules -o -name .venv -o -name __pycache__ -o -name '*.worktrees' -o -name .ipynb_checkpoints \) -prune -o \
+            \( -name .git -o -name Makefile -o -name makefile -o -name CMakeLists.txt -o -name pyproject.toml -o -name '*.ipynb' -o -name '*.sql' -o -name '*.vhd' \) \
+            -printf '%h\n' 2>/dev/null
+        find "$root" -mindepth 1 -maxdepth 1 -type d ! -name '.*' 2>/dev/null
+    done < "$roots_file"
+}
+
+icon_for() {
+    local d="$1"
+    if   compgen -G "$d/*.vhd" >/dev/null || compgen -G "$d/*.qpf" >/dev/null; then echo "󰍛"
+    elif compgen -G "$d/*.ipynb" >/dev/null; then echo "󰠮"
+    elif compgen -G "$d/*.sql" >/dev/null; then echo ""
+    elif compgen -G "$d/*.py" >/dev/null || [[ -f $d/pyproject.toml ]]; then echo ""
+    elif compgen -G "$d/*.c" >/dev/null || compgen -G "$d/*.h" >/dev/null || [[ -f $d/Makefile ]]; then echo ""
+    elif compgen -G "$d/*.s" >/dev/null || compgen -G "$d/*.asm" >/dev/null; then echo ""
+    else echo ""; fi
+}
+
+# Únicos, ordenados por última modificación (lo más reciente arriba)
+mapfile -t dirs < <(list_projects | sort -u | while read -r d; do printf '%s\t%s\n' "$(stat -c %Y "$d")" "$d"; done | sort -rn | cut -f2)
+
+choice=$(for d in "${dirs[@]}"; do printf '%s  %s\n' "$(icon_for "$d")" "${d/#$HOME/~}"; done |
+    sofon_menu "󱓞 Rumbo" -mesg "Enter: abrir en $([[ $mode == term ]] && echo terminal || echo VSCode)")
+[[ -z $choice ]] && exit 0
+dir="${choice#*  }"; dir="${dir/#\~/$HOME}"
+
+if [[ $mode == term ]]; then
+    exec kitty --directory "$dir"
+else
+    sofon_goto 2
+    exec code "$dir"
+fi

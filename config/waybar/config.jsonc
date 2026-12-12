@@ -1,0 +1,181 @@
+// SOFON · barra de puente de mando
+{
+    "layer": "top",
+    "position": "top",
+    "height": 34,
+    "margin-top": 6,
+    "margin-left": 10,
+    "margin-right": 10,
+    "spacing": 6,
+    "reload_style_on_change": true,
+
+    "modules-left": ["custom/logo", "hyprland/workspaces", "hyprland/submap", "hyprland/window"],
+    "modules-center": ["custom/clock", "custom/stardate", "custom/focus"],
+    "modules-right": [
+        "custom/pg", "custom/docker", "group/telemetry",
+        "custom/night", "custom/dnd", "tray",
+        "pulseaudio", "backlight", "network", "battery", "custom/power"
+    ],
+
+    "custom/logo": {
+        "format": "󱓞",
+        "tooltip-format": "SOFON · Centro de mando (SUPER+D)",
+        "on-click": "~/.config/hypr/scripts/sofon-mando",
+        "on-click-right": "~/.config/hypr/scripts/sofon-keys"
+    },
+
+    "hyprland/workspaces": {
+        "format": "{icon}",
+        "format-icons": {
+            "1": "",  "2": "󰅩", "3": "󰠮", "4": "", "5": "󰖟",
+            "6": "󰍛", "7": "", "8": "󰂺", "9": "󰎆", "10": "󰊗",
+            "special": "",
+            "default": ""
+        },
+        "persistent-workspaces": { "*": [1, 2, 3, 4, 5] },
+        "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
+        "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'",
+        "show-special": true,
+        "special-visible-only": true
+    },
+
+    "hyprland/window": {
+        "format": "{title}",
+        "max-length": 48,
+        "separate-outputs": true,
+        "rewrite": {
+            "(.*) - Visual Studio Code": "󰅩  $1",
+            "(.*) — Mozilla Firefox": "󰈹  $1",
+            "(.*)JupyterLab(.*)": "󰠮  JupyterLab$2",
+            "^$": "󱓞  En órbita"
+        }
+    },
+
+    "custom/clock": {
+        "exec": "~/.config/hypr/scripts/sofon-cal bar",
+        "return-type": "json",
+        "interval": 10,
+        "signal": 11,
+        "tooltip": true,
+        "on-click": "firefox --new-tab https://calendar.google.com/calendar/u/0/r",
+        "on-click-right": "~/.config/hypr/scripts/sofon-cal alt",
+        "on-scroll-up": "~/.config/hypr/scripts/sofon-cal prev",
+        "on-scroll-down": "~/.config/hypr/scripts/sofon-cal next"
+    },
+
+    "custom/stardate": {
+        "exec": "~/.config/hypr/scripts/sofon-status stardate",
+        "return-type": "json",
+        "interval": 300
+    },
+
+    "custom/focus": {
+        "exec": "~/.config/hypr/scripts/sofon-focus status",
+        "return-type": "json",
+        "interval": 1,
+        "signal": 8,
+        "on-click": "~/.config/hypr/scripts/sofon-focus go",
+        "on-click-right": "~/.config/hypr/scripts/sofon-focus cycle",
+        "on-click-middle": "~/.config/hypr/scripts/sofon-focus menu",
+        "on-scroll-up": "~/.config/hypr/scripts/sofon-focus cycle-back",
+        "on-scroll-down": "~/.config/hypr/scripts/sofon-focus cycle"
+    },
+
+    "custom/pg": {
+        "exec": "~/.config/hypr/scripts/sofon-status pg",
+        "return-type": "json",
+        "interval": 15,
+        "on-click": "~/.config/hypr/scripts/sofon-pg",
+        "on-click-right": "~/.config/hypr/scripts/sofon-mando"
+    },
+
+    "custom/docker": {
+        "exec": "~/.config/hypr/scripts/sofon-status docker",
+        "return-type": "json",
+        "interval": 20,
+        "on-click": "~/.config/hypr/scripts/sofon-mando"
+    },
+
+    "group/telemetry": {
+        "orientation": "horizontal",
+        "modules": ["cpu", "memory", "temperature", "disk"],
+        "drawer": { "transition-duration": 300, "transition-left-to-right": false }
+    },
+    "cpu": {
+        "format": "  {usage}%",
+        "interval": 3,
+        "states": { "warning": 70, "critical": 90 },
+        "on-click": "hyprctl dispatch 'hl.dsp.workspace.toggle_special(\"telemetria\")'"
+    },
+    "memory": {
+        "format": "  {percentage}%",
+        "interval": 5,
+        "tooltip-format": "RAM {used:0.1f}/{total:0.1f} GiB · swap {swapUsed:0.1f} GiB",
+        "states": { "warning": 75, "critical": 90 }
+    },
+    "temperature": {
+        "format": " {temperatureC}°",
+        "critical-threshold": 85,
+        "interval": 5
+    },
+    "disk": {
+        "format": "󰋊 {percentage_used}%",
+        "paths": ["/home"],
+        "interval": 120
+    },
+
+    "custom/night": {
+        "exec": "~/.config/hypr/scripts/sofon-status night",
+        "return-type": "json",
+        "interval": 60,
+        "signal": 9,
+        "on-click": "~/.config/hypr/scripts/sofon-night"
+    },
+    "custom/dnd": {
+        "exec": "~/.config/hypr/scripts/sofon-status dnd",
+        "return-type": "json",
+        "interval": 30,
+        "signal": 10,
+        "on-click": "~/.config/hypr/scripts/sofon-dnd",
+        "on-click-right": "makoctl dismiss -a"
+    },
+
+    "tray": { "icon-size": 15, "spacing": 8 },
+
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "󰖁",
+        "format-icons": { "headphone": "󰋋", "default": ["󰕿", "󰖀", "󰕾"] },
+        "scroll-step": 5,
+        "on-click": "pavucontrol",
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    },
+    "backlight": {
+        "format": "{icon} {percent}%",
+        "format-icons": ["󰃞", "󰃟", "󰃠"],
+        "on-scroll-up": "brightnessctl -e4 -n2 set 5%+",
+        "on-scroll-down": "brightnessctl -e4 -n2 set 5%-"
+    },
+    "network": {
+        "format-wifi": "󰖩",
+        "format-ethernet": "󰈀",
+        "format-disconnected": "󰖪",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}\n {bandwidthDownBytes}  {bandwidthUpBytes}",
+        "tooltip-format-ethernet": "{ifname} · {ipaddr}",
+        "on-click": "nm-connection-editor",
+        "interval": 5
+    },
+    "battery": {
+        "format": "{icon} {capacity}%",
+        "format-charging": "󰂄 {capacity}%",
+        "format-plugged": "󰚥 {capacity}%",
+        "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+        "states": { "warning": 25, "critical": 12 },
+        "tooltip-format": "Reactor: {capacity}% · {timeTo}\nSUPER+ALT+B: modo ahorro"
+    },
+    "custom/power": {
+        "format": "⏻",
+        "tooltip-format": "Reactor (energía)",
+        "on-click": "~/.config/hypr/scripts/sofon-power"
+    }
+}

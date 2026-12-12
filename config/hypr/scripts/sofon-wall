@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Fondos planetarios: sofon-wall next | set <archivo> | new (genera un planeta nuevo aleatorio)
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+cur_file="$SOFON_CONF/wallpaper"
+mapfile -t walls < <(find "$SOFON_WALLS" -maxdepth 1 -name '*.png' ! -name 'lock*' | sort)
+cur=$(cat "$cur_file" 2>/dev/null)
+
+apply() {
+    echo "$1" > "$cur_file"
+    # hyprpaper 0.8: config por bloques; reescribimos y recargamos (funciona aunque cambie la IPC)
+    cat > "$HOME/.config/hypr/hyprpaper.conf" <<EOF
+# Generado por sofon-wall · cambia de fondo con SUPER+W
+splash = false
+ipc = true
+wallpaper {
+    monitor =
+    path = $1
+    fit_mode = cover
+}
+EOF
+    if ! hyprctl hyprpaper wallpaper ",$1" >/dev/null 2>&1; then
+        pkill -x hyprpaper; sleep 0.2; setsid -f hyprpaper >/dev/null 2>&1
+    fi
+}
+
+case "${1:-next}" in
+    next)
+        n=${#walls[@]}; (( n == 0 )) && exit 1
+        i=0; for k in "${!walls[@]}"; do [[ ${walls[$k]} == "$cur" ]] && i=$(( (k + 1) % n )); done
+        apply "${walls[$i]}"
+        sofon_notify -i "${walls[$i]}" "Nuevo rumbo" "$(basename "${walls[$i]}" .png)" ;;
+    set) apply "$2" ;;
+    new)
+        sofon_notify "Cartografiando un sistema nuevo…"
+        variants=(kepler forja); v=${variants[RANDOM % 2]}; seed=$RANDOM
+        out="$SOFON_WALLS/$v-$seed.png"
+        python3 "$HOME/.config/hypr/sofon/tools/genwall.py" "$out" 1920 1200 "$seed" "$v" >/dev/null && apply "$out" ;;
+esac

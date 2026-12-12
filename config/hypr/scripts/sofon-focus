@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Órbita de enfoque: temporizador tipo pomodoro integrado en la barra
+#   sofon-focus cycle            · cambia de preset: 50 → 25 → 5 → otro → 50 …
+#   sofon-focus go               · arranca el preset elegido (o lo detiene si está en marcha)
+#   sofon-focus 50 | 25 | 5      · arranca directamente esos minutos
+#   sofon-focus otro             · pide un tiempo (HH:MM, o solo minutos) y lo arranca
+#   sofon-focus start <min>      · arranca N minutos   · sofon-focus stop
+#   sofon-focus menu             · menú rofi con las 4 opciones
+#   sofon-focus status           · JSON para waybar
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+END="$SOFON_STATE/focus.end"
+PID="$SOFON_STATE/focus.pid"
+SEL="$SOFON_CONF/focus.preset"    # preset elegido (persiste entre sesiones)
+OTRO="$SOFON_CONF/focus.otro"     # último tiempo personalizado, en segundos
+PRESETS=(50 25 5 otro)
+
+sel()   { local s; s=$(cat "$SEL" 2>/dev/null); [[ " ${PRESETS[*]} " == *" $s "* ]] && echo "$s" || echo 50; }
+refresh() { pkill -RTMIN+8 waybar; }
+fmt_hm() { printf '%02d:%02d' $(( $1 / 3600 )) $(( $1 % 3600 / 60 )); }
+human() { local s=$1; (( s >= 3600 )) && printf '%dh %02dmin' $((s/3600)) $((s%3600/60)) || printf '%d min' $((s/60)); }
+
+stop() {
+    [[ -f $PID ]] && kill "$(cat "$PID")" 2>/dev/null
+    rm -f "$END" "$PID"
+    refresh
+}
+
+start_secs() {
+    local secs=$1 label; label=$(human "$secs")
+    (( secs > 0 )) || { sofon_notify "Órbita de enfoque" "Tiempo no válido"; exit 1; }
+    stop
+    echo $(( $(date +%s) + secs )) > "$END"
+    (
+        sleep "$secs"
+        rm -f "$END" "$PID"
+        refresh
+        notify-send -a SOFON -u critical -i alarm "󱎫 Órbita completada" "¡Se acabó el tiempo! ($label). Toca revisar ese código y descansar."
+        command -v pw-play >/dev/null && pw-play /usr/share/sounds/freedesktop/stereo/complete.oga 2>/dev/null
+    ) &
+    echo $! > "$PID"
+    sofon_notify -i alarm "󱎫 Órbita de enfoque iniciada" "$label de concentración. SUPER+O para abortar · SUPER+SHIFT+O: cambiar duración."
+    refresh
+}
+
+# Pide el tiempo "otro". Acepta HH:MM (01:30 = hora y media) o solo minutos (90).
+ask_otro() {
+    local prev in h m
+    prev=$(fmt_hm "$(cat "$OTRO" 2>/dev/null || echo 0)")
+    in=$(printf '%s\n' "$prev" | sofon_menu "󱎫 Tiempo (HH:MM)" -mesg "Formato HH:MM (p. ej. 01:30) o solo minutos (p. ej. 40)") || exit 0
+    in=${in//[[:space:]]/}
+    if [[ $in =~ ^([0-9]{1,2}):([0-9]{1,2})$ ]]; then
+        h=$((10#${BASH_REMATCH[1]})); m=$((10#${BASH_REMATCH[2]}))
+        (( m < 60 )) || { sofon_notify "Órbita de enfoque" "Minutos fuera de rango: $in"; exit 1; }
+        echo $(( h * 3600 + m * 60 ))
+    elif [[ $in =~ ^[0-9]{1,4}$ ]]; then
+        echo $(( 10#$in * 60 ))
+    else
+        sofon_notify "Órbita de enfoque" "Formato no válido: '$in' (usa HH:MM o minutos)"; exit 1
+    fi
+}
+
+run_otro() { local s; s=$(ask_otro) || exit 1; [[ -n $s ]] || exit 0; echo "$s" > "$OTRO"; start_secs "$s"; }
+
+run_preset() {   # $1 = 50 | 25 | 5 | otro
+    case "$1" in
+        otro) run_otro ;;
+        *)    start_secs $(( $1 * 60 )) ;;
+    esac
+}
+
+case "${1:-go}" in
+    50|25|5) echo "$1" > "$SEL"; run_preset "$1" ;;
+    otro)    echo otro > "$SEL"; run_otro ;;
+    start)   start_secs $(( ${2:-50} * 60 )) ;;
+    stop)    stop; sofon_notify "Órbita de enfoque abortada" ;;
+    go|toggle)
+        if [[ -f $END ]]; then "$0" stop; else run_preset "$(sel)"; fi ;;
+    cycle|cycle-back)
+        cur=$(sel); n=${#PRESETS[@]}
+        for i in "${!PRESETS[@]}"; do [[ ${PRESETS[$i]} == "$cur" ]] && idx=$i; done
+        step=1; [[ $1 == cycle-back ]] && step=$(( n - 1 ))
+        echo "${PRESETS[$(( (idx + step) % n ))]}" > "$SEL"
+        refresh ;;
+    menu)
+        pkill -x rofi && exit 0
+        o=$(fmt_hm "$(cat "$OTRO" 2>/dev/null || echo 0)")
+        choice=$(printf '%s\n' "󱎫  50 minutos" "󱎫  25 minutos" "󱎫  5 minutos" "󱎫  Otro: $o" \
+                 $([[ -f $END ]] && echo "󰜺  Abortar") | sofon_menu "󱎫 Órbita") || exit 0
+        case "$choice" in
+            *50*) "$0" 50 ;; *25*) "$0" 25 ;; *" 5 "*) "$0" 5 ;;
+            *Otro*) "$0" otro ;; *Abortar*) "$0" stop ;;
+        esac ;;
+    status)
+        if [[ -f $END ]]; then
+            left=$(( $(cat "$END") - $(date +%s) )); (( left < 0 )) && left=0
+            if (( left >= 3600 )); then t=$(printf '%d:%02d:%02d' $((left/3600)) $((left%3600/60)) $((left%60)))
+            else t=$(printf '%02d:%02d' $((left/60)) $((left%60))); fi
+            printf '{"text":"󱎫 %s","class":"active","tooltip":"Órbita de enfoque: quedan %s\\nClic: abortar"}\n' "$t" "$(human $(( left + 59 )))"
+        else
+            s=$(sel)
+            if [[ $s == otro ]]; then lbl=$(fmt_hm "$(cat "$OTRO" 2>/dev/null || echo 0)"); else lbl="${s}m"; fi
+            mark() { [[ $s == "$1" ]] && printf '▸ ' || printf '   '; }
+            tip="Órbita de enfoque\\n$(mark 50)50 minutos\\n$(mark 25)25 minutos\\n$(mark 5)5 minutos\\n$(mark otro)Otro: $(fmt_hm "$(cat "$OTRO" 2>/dev/null || echo 0)")\\n\\nClic: iniciar · Clic dcho / rueda: cambiar\\nClic central: menú · SUPER+O / SUPER+SHIFT+O"
+            printf '{"text":"󱎫 %s","class":"idle","tooltip":"%s"}\n' "$lbl" "$tip"
+        fi ;;
+    *) echo "uso: sofon-focus {go|cycle|50|25|5|otro|menu|stop|status}" >&2; exit 2 ;;
+esac

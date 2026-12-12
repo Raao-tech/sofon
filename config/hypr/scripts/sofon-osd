@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Aviso en pantalla para volumen y brillo (teclas multimedia del portátil)
+case "$1" in
+    vol-up)   wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ ;;
+    vol-down) wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ;;
+    mute)     wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+    mic)      wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+              m=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && echo "silenciado" || echo "activo")
+              exec notify-send -a SOFON-OSD -h string:x-canonical-private-synchronous:osd "  Micrófono $m" ;;
+    bright-up)   brightnessctl -e4 -n2 set 5%+ >/dev/null ;;
+    bright-down) brightnessctl -e4 -n2 set 5%- >/dev/null ;;
+esac
+case "$1" in
+    vol*|mute)
+        out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@)
+        v=$(awk '{printf "%d", $2*100}' <<< "$out")
+        grep -q MUTED <<< "$out" && title="󰖁  Silencio" || title="󰕾  Volumen $v%"
+        notify-send -a SOFON-OSD -h string:x-canonical-private-synchronous:osd -h int:value:"$v" "$title" ;;
+    bright*)
+        b=$(( $(brightnessctl g) * 100 / $(brightnessctl m) ))
+        notify-send -a SOFON-OSD -h string:x-canonical-private-synchronous:osd -h int:value:"$b" "󰃠  Brillo $b%" ;;
+esac

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# No molestar (SUPER+SHIFT+N): silencia notificaciones salvo las críticas (p. ej. fin de la órbita de enfoque)
+if makoctl mode | grep -qx dnd; then
+    makoctl mode -r dnd >/dev/null; notify-send -a SOFON "󰂚  Comunicaciones abiertas"
+else
+    notify-send -a SOFON "󰂛  Silencio de radio" "Solo avisos críticos"; sleep 1.5; makoctl mode -a dnd >/dev/null
+fi
+pkill -RTMIN+10 waybar

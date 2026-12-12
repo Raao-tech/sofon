@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Zoom de la pantalla del portátil: cambia la escala de eDP-1 en vivo y la recuerda.
+# Uso: sofon-scale up | down | reset
+. "$(dirname "$0")/sofon-lib.sh"
+OUT=eDP-1
+FILE="$SOFON_CONF/scale"
+DEFAULT=1.5
+# Escalas que dividen exactamente 1920x1200 (sin bordes borrosos)
+STEPS=(1 1.2 1.25 1.333333 1.5 1.6 2)
+
+cur=$(hyprctl monitors -j | python3 -c "import json,sys;print(next(m['scale'] for m in json.load(sys.stdin) if m['name']=='$OUT'))")
+# índice del paso más cercano a la escala actual
+i=$(awk -v c="$cur" 'BEGIN{split("'"${STEPS[*]}"'",s," ");b=1;for(k in s){d=s[k]-c;if(d<0)d=-d;if(d<bd||bd==""){bd=d;b=k}};print b-1}')
+case "$1" in
+    up)    (( i < ${#STEPS[@]}-1 )) && i=$((i+1)) ;;   # más grande (más zoom)
+    down)  (( i > 0 )) && i=$((i-1)) ;;                 # más pequeño (cabe más)
+    reset) for k in "${!STEPS[@]}"; do [[ ${STEPS[k]} == "$DEFAULT" ]] && i=$k; done ;;
+    *) echo "uso: sofon-scale up|down|reset"; exit 1 ;;
+esac
+new=${STEPS[i]}
+echo "$new" > "$FILE"
+hyprctl dispatch "function() hl.monitor({ output = \"$OUT\", mode = \"preferred\", position = \"0x0\", scale = $new }) end" >/dev/null
+pct=$(awk -v s="$new" 'BEGIN{printf "%d", s*100}')
+notify-send -a SOFON-OSD -h string:x-canonical-private-synchronous:osd "󰍉  Escala ${pct}%"

@@ -1,0 +1,8 @@
+# Generado por sofon-wall en cada cambio de fondo
+config/hypr/hyprpaper.conf
+# Planetas generados al azar con "sofon-wall new"
+config/hypr/wallpapers/*-[0-9]*.png
+__pycache__/
+*.log
+# Nunca subir: URLs privadas de Google Calendar
+gcal.urls

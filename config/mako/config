@@ -1,0 +1,46 @@
+# SOFON · transmisiones entrantes
+font=JetBrainsMono Nerd Font 11
+background-color=#0b0e1aee
+text-color=#d8dcff
+border-color=#7c5cff
+progress-color=over #3ee8ff55
+border-size=2
+border-radius=12
+padding=12,14
+margin=10
+width=380
+height=160
+icons=1
+max-icon-size=48
+icon-location=left
+anchor=top-right
+layer=overlay
+default-timeout=6000
+max-visible=5
+group-by=app-name
+format=<b>%s</b>\n%b
+
+[urgency=low]
+border-color=#2a3366
+
+[urgency=critical]
+border-color=#ff5c7a
+background-color=#1a0d18ee
+default-timeout=0
+
+[app-name=SOFON]
+border-color=#3ee8ff
+
+[app-name=SOFON-OSD]
+anchor=bottom-center
+width=300
+default-timeout=1200
+format=<b>%s</b>
+border-color=#3ee8ff
+margin=0,0,80,0
+
+[mode=dnd]
+invisible=1
+
+[mode=dnd urgency=critical]
+invisible=0

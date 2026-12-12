@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Jupyter Lab en el sector 3 (OBSERVATORIO). Reutiliza el servidor si ya está corriendo.
+# Uso: sofon-jupyter [carpeta]   (por defecto ~/Documentos/UAM)
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+dir="${1:-$HOME/Documentos/UAM}"
+
+# Preferir el Jupyter de conda (base) si existe; si no, el del sistema
+JUP="$HOME/miniconda3/bin/jupyter"; [[ -x $JUP ]] || JUP="$(command -v jupyter)"
+[[ -z $JUP ]] && { sofon_notify -u critical "Jupyter no encontrado" "Instálalo con: conda install jupyterlab"; exit 1; }
+
+url=$("$JUP" server list 2>/dev/null | grep -o 'http://[^ ]*' | head -1)
+if [[ -z $url ]]; then
+    sofon_notify -i jupyter "Observatorio" "Arrancando Jupyter Lab en ${dir/#$HOME/~}…"
+    (cd "$dir" && nohup "$JUP" lab --no-browser > "$SOFON_CACHE/jupyter.log" 2>&1 &)
+    for _ in $(seq 1 40); do
+        sleep 0.5
+        url=$("$JUP" server list 2>/dev/null | grep -o 'http://[^ ]*' | head -1)
+        [[ -n $url ]] && break
+    done
+fi
+[[ -z $url ]] && { sofon_notify -u critical "Jupyter no arrancó" "Revisa $SOFON_CACHE/jupyter.log"; exit 1; }
+
+sofon_goto 3
+exec firefox --new-window "$url"

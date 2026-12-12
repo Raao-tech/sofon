@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Chuleta de atajos generada en vivo desde Hyprland (SUPER+A). Solo consulta: escribe para filtrar.
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+pkill -x rofi && exit 0
+hyprctl binds -j | python3 -c '
+import json, sys
+mods = [(64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT")]
+seen = set()
+for b in json.load(sys.stdin):
+    desc = b.get("description") or ""
+    if not desc or desc.startswith(("Foco ", "Ir a sector", "Enviar ventana a sector")) and b["key"] not in ("1", "left", "H"):
+        continue
+    m = " + ".join(n for bit, n in mods if b["modmask"] & bit)
+    key = b["key"].replace("mouse:272", "clic izq").replace("mouse:273", "clic der")
+    combo = (m + " + " if m else "") + key
+    if combo in seen: continue
+    seen.add(combo)
+    print(f"{combo:<26} {desc}")
+' | sofon_menu "󰌌 Atajos" -mesg "Sectores: SUPER+1…0 · Mover ventana: SUPER+SHIFT+1…0 · Foco: SUPER+flechas o H/J/K/L" >/dev/null

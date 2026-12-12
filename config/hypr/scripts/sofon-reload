@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Recarga Hyprland, waybar y mako (SUPER+CTRL+R)
+hyprctl reload >/dev/null
+pkill -x waybar; setsid -f waybar >/dev/null 2>&1
+makoctl reload 2>/dev/null
+errs=$(hyprctl configerrors | grep -v '^\s*$')
+if [[ -n $errs ]]; then notify-send -a SOFON -u critical "Errores en la configuración" "$errs"
+else notify-send -a SOFON "  Sistemas recargados" "Sin errores"; fi

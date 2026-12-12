@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Saludo de arranque + fondo de pantalla guardado
+. "$HOME/.config/hypr/scripts/sofon-lib.sh"
+w=$(cat "$SOFON_CONF/wallpaper" 2>/dev/null)
+[[ -f $w ]] || w="$SOFON_WALLS/kepler.png"
+"$HOME/.config/hypr/scripts/sofon-wall" set "$w"
+sleep 2
+h=$(date +%-H)
+if   (( h < 6 ));  then s="Turno de noche"
+elif (( h < 13 )); then s="Buenos días"
+elif (( h < 21 )); then s="Buenas tardes"
+else s="Buenas noches"; fi
+sofon_notify -i applications-science "$s, comandante" "Fecha estelar $(sofon_stardate) · Todos los sistemas operativos.\nSUPER+D: centro de mando · SUPER+A: atajos"
